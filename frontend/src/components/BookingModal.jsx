@@ -1,4 +1,7 @@
 import { useState } from "react";
+import FormField from "./FormField";
+import { CLOSING_HOUR, INPUT_CLASS } from "../constants";
+import { formatHourLabel } from "../utils/time";
 
 /**
  * BookingModal — Modal pop-up form booking dengan pilihan durasi.
@@ -17,12 +20,12 @@ export default function BookingModal({ isOpen, time, date, onClose, onSubmit }) 
 
   if (!isOpen || time === null) return null;
 
-  const startLabel = `${String(time).padStart(2, "0")}:00`;
+  const startLabel = formatHourLabel(time);
   const endHour = time + duration;
-  const endLabel = `${String(endHour).padStart(2, "0")}:00`;
+  const endLabel = formatHourLabel(endHour);
 
-  // Max durasi berdasarkan jam operasional (22:00)
-  const maxDuration = 22 - time + 1;
+  // Max durasi berdasarkan jam operasional (jam tutup)
+  const maxDuration = CLOSING_HOUR - time + 1;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -57,7 +60,7 @@ export default function BookingModal({ isOpen, time, date, onClose, onSubmit }) 
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       onClick={handleOverlayClick}
     >
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl animate-in">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
         {/* Header */}
         <div className="mb-5 text-center">
           <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
@@ -72,13 +75,7 @@ export default function BookingModal({ isOpen, time, date, onClose, onSubmit }) 
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* Nama */}
-          <div>
-            <label
-              htmlFor="booking-name"
-              className="block text-sm font-medium text-slate-600 mb-1"
-            >
-              Nama
-            </label>
+          <FormField id="booking-name" label="Nama">
             <input
               id="booking-name"
               type="text"
@@ -87,21 +84,12 @@ export default function BookingModal({ isOpen, time, date, onClose, onSubmit }) 
               placeholder="Masukkan nama Anda"
               required
               autoFocus
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-800
-                         placeholder:text-slate-400
-                         focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent
-                         transition-all"
+              className={INPUT_CLASS}
             />
-          </div>
+          </FormField>
 
           {/* WhatsApp */}
-          <div>
-            <label
-              htmlFor="booking-wa"
-              className="block text-sm font-medium text-slate-600 mb-1"
-            >
-              Nomor WhatsApp
-            </label>
+          <FormField id="booking-wa" label="Nomor WhatsApp">
             <input
               id="booking-wa"
               type="tel"
@@ -109,41 +97,30 @@ export default function BookingModal({ isOpen, time, date, onClose, onSubmit }) 
               onChange={(e) => setWhatsapp(e.target.value)}
               placeholder="Contoh: 08123456789"
               required
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-800
-                         placeholder:text-slate-400
-                         focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent
-                         transition-all"
+              className={INPUT_CLASS}
             />
-          </div>
+          </FormField>
 
           {/* Durasi */}
-          <div>
-            <label
-              htmlFor="booking-duration"
-              className="block text-sm font-medium text-slate-600 mb-1"
-            >
-              Durasi
-            </label>
+          <FormField id="booking-duration" label="Durasi">
             <select
               id="booking-duration"
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-800
-                         focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent
-                         transition-all cursor-pointer bg-white"
+              className={`${INPUT_CLASS} cursor-pointer bg-white`}
             >
               {Array.from({ length: maxDuration }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>
-                  {d} jam {d > 1 ? `(sampai ${String(time + d).padStart(2, "0")}:00)` : ""}
+                  {d} jam {d > 1 ? `(sampai ${formatHourLabel(time + d)})` : ""}
                 </option>
               ))}
             </select>
             {maxDuration <= 2 && (
               <p className="mt-1 text-xs text-amber-600">
-                Maksimal {maxDuration} jam dari jam {startLabel} (batas operasional 22:00).
+                Maksimal {maxDuration} jam dari jam {startLabel} (batas operasional {formatHourLabel(CLOSING_HOUR)}).
               </p>
             )}
-          </div>
+          </FormField>
 
           {/* Tombol */}
           <div className="mt-2 flex gap-3">

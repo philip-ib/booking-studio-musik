@@ -1,4 +1,5 @@
-const HOURS = Array.from({ length: 15 }, (_, i) => i + 8); // 8..22
+import { HOURS, SECTION_LABEL_CLASS } from "../constants";
+import { formatHourLabel } from "../utils/time";
 
 /**
  * TimeGrid — Grid tombol jam 08:00 s/d 22:00.
@@ -9,14 +10,14 @@ const HOURS = Array.from({ length: 15 }, (_, i) => i + 8); // 8..22
 export default function TimeGrid({ bookedTimes, onTimeClick }) {
   return (
     <div className="mt-8">
-      <h2 className="mb-4 text-center text-sm font-medium text-slate-300 uppercase tracking-wider">
+      <h2 className={`mb-4 text-center ${SECTION_LABEL_CLASS}`}>
         Pilih Jam
       </h2>
 
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
         {HOURS.map((hour) => {
           const isBooked = bookedTimes.includes(hour);
-          const timeLabel = `${String(hour).padStart(2, "0")}:00`;
+          const timeLabel = formatHourLabel(hour);
 
           return isBooked ? (
             /* Tombol merah — sudah dibooking */

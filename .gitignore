@@ -1,6 +1,12 @@
 # Dependencies
 node_modules/
 
+# Build output
+dist/
+
+# Database lokal (jangan di-commit)
+*.db
+
 # Environment variables
 .env
 

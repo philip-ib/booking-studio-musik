@@ -17,7 +17,7 @@ Aplikasi **single-page** untuk memeriksa ketersediaan jadwal studio musik dan me
 ## Arsitektur Folder
 
 ```
-boking_studio_music/
+booking_studio_music/
 ├── PRD.md                          # Product Requirement Document
 ├── README.md                       # File ini
 │
@@ -25,6 +25,9 @@ boking_studio_music/
 │   ├── package.json
 │   ├── server.js                   # Entry point Express (port 3000)
 │   ├── db.js                       # Inisialisasi SQLite + migrasi
+│   ├── utils/
+│   │   ├── date.js                 # Validasi & format tanggal
+│   │   └── time.js                 # Konstanta jam operasional + format jam
 │   └── routes/
 │       └── bookings.js             # GET & POST /api/bookings
 │
@@ -36,12 +39,21 @@ boking_studio_music/
         ├── main.jsx                # React entry point
         ├── App.jsx                 # Halaman utama (state & flow)
         ├── App.css                 # Tailwind directive
+        ├── constants.js            # Konstanta bersama (jam operasional, gaya)
         ├── api.js                  # Axios instance + helper API
+        ├── utils/
+        │   ├── date.js             # Format tanggal
+        │   └── time.js             # Format jam
+        ├── hooks/
+        │   └── useBookings.js      # Fetch daftar booking per tanggal
         └── components/
             ├── DatePicker.jsx      # Input pemilih tanggal
             ├── TimeGrid.jsx        # Grid tombol jam 08:00–22:00
-            └── BookingModal.jsx    # Modal form Nama + WA + Durasi
+            ├── BookingModal.jsx    # Modal form Nama + WA + Durasi
+            └── FormField.jsx       # Wrapper label + kontrol form
 ```
+
+> **Catatan:** konstanta jam operasional (08:00–22:00) dijaga sinkron antara `frontend/src/constants.js` dan `backend/utils/time.js` — ubah keduanya sekaligus jika jam operasional berubah.
 
 ---
 

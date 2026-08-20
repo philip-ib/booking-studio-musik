@@ -23,3 +23,13 @@ export async function createBooking(data) {
   const res = await api.post("/api/bookings", data);
   return res.data;
 }
+
+/**
+ * Ekstrak pesan error dari respons API (bentuk { error } / { error, message }).
+ * @param {unknown} err
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function extractApiError(err, fallback) {
+  return err?.response?.data?.message || err?.response?.data?.error || fallback;
+}

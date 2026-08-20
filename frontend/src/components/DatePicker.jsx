@@ -1,3 +1,5 @@
+import { SECTION_LABEL_CLASS } from "../constants";
+
 /**
  * DatePicker — Input pemilih tanggal.
  * Props:
@@ -9,7 +11,7 @@ export default function DatePicker({ value, onChange }) {
     <div className="flex flex-col items-center gap-2">
       <label
         htmlFor="booking-date"
-        className="text-sm font-medium text-slate-300 uppercase tracking-wider"
+        className={SECTION_LABEL_CLASS}
       >
         Pilih Tanggal
       </label>

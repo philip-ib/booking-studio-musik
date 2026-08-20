@@ -1,48 +1,22 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import DatePicker from "./components/DatePicker";
 import TimeGrid from "./components/TimeGrid";
 import BookingModal from "./components/BookingModal";
-import { getBookings, createBooking } from "./api";
-
-/**
- * Format tanggal hari ini sebagai YYYY-MM-DD (waktu lokal).
- */
-function getTodayString() {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
+import useBookings from "./hooks/useBookings";
+import { getTodayString } from "./utils/date";
+import { formatHourLabel } from "./utils/time";
+import { OPERATING_HOURS_LABEL } from "./constants";
+import { createBooking, extractApiError } from "./api";
 
 export default function App() {
   const [selectedDate, setSelectedDate] = useState(getTodayString);
-  const [bookedTimes, setBookedTimes] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState(null);
 
-  // --- Fetch bookings setiap kali tanggal berubah ---
-  const fetchBookings = useCallback(async (date) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getBookings(date);
-      setBookedTimes(Array.isArray(data.booked_times) ? data.booked_times : []);
-    } catch (err) {
-      setError("Gagal mengambil data booking. Pastikan server backend berjalan.");
-      setBookedTimes([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchBookings(selectedDate);
-  }, [selectedDate, fetchBookings]);
+  // --- Data booking (fetch otomatis setiap tanggal berubah) ---
+  const { bookedTimes, loading, error, refetch } = useBookings(selectedDate);
 
   // --- Handler: klik jam kosong ---
   function handleTimeClick(hour) {
@@ -71,8 +45,8 @@ export default function App() {
       handleModalClose();
 
       // Hitung jam selesai untuk alert
-      const startLabel = `${String(selectedTime).padStart(2, "0")}:00`;
-      const endLabel = `${String(selectedTime + duration).padStart(2, "0")}:00`;
+      const startLabel = formatHourLabel(selectedTime);
+      const endLabel = formatHourLabel(selectedTime + duration);
 
       // Tampilkan alert sukses
       alert(
@@ -80,13 +54,9 @@ export default function App() {
       );
 
       // Refresh grid
-      await fetchBookings(selectedDate);
+      await refetch();
     } catch (err) {
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        "Gagal melakukan booking. Coba lagi.";
-      alert(message);
+      alert(extractApiError(err, "Gagal melakukan booking. Coba lagi."));
     }
   }
 
@@ -131,7 +101,7 @@ export default function App() {
 
         {/* ---- Footer ---- */}
         <footer className="mt-8 text-center text-xs text-slate-500">
-          Jam operasional: 08:00 – 22:00 &middot; Booking Studio Musik © {new Date().getFullYear()}
+          Jam operasional: {OPERATING_HOURS_LABEL} &middot; Booking Studio Musik © {new Date().getFullYear()}
         </footer>
       </div>
 

@@ -1,37 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const { getDatabase, saveToFile } = require("../db");
+const { isValidDate, getTodayString } = require("../utils/date");
+const { OPENING_HOUR, CLOSING_HOUR, formatHourLabel } = require("../utils/time");
 
-// ============================================================
-//  Helper: validasi tanggal asli (bukan hanya format regex)
-// ============================================================
-function isValidDate(str) {
-  // Cek format dasar
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
-
-  // Parse dan cek apakah tanggal benar-benar valid
-  // Gunakan "T00:00:00" untuk menghindari timezone shift
-  const parsed = new Date(str + "T00:00:00");
-  if (isNaN(parsed.getTime())) return false;
-
-  // Cek apakah hasil parse sesuai input (cegah rollover seperti Feb 30 → Mar 2)
-  const [y, m, d] = str.split("-").map(Number);
-  return (
-    parsed.getFullYear() === y &&
-    parsed.getMonth() + 1 === m &&
-    parsed.getDate() === d
-  );
-}
-
-/**
- * Dapatkan string hari ini dalam format YYYY-MM-DD (waktu lokal).
- */
-function getTodayString() {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+/** Kirim respons error JSON dengan bentuk konsisten { error, ...extra } */
+function sendError(res, status, error, extra = {}) {
+  return res.status(status).json({ error, ...extra });
 }
 
 // ============================================================
@@ -46,16 +21,16 @@ router.get("/", (req, res) => {
 
   // Validasi: date wajib diisi
   if (!date) {
-    return res.status(400).json({
-      error: 'Parameter "date" wajib diisi (format: YYYY-MM-DD).',
-    });
+    return sendError(res, 400, 'Parameter "date" wajib diisi (format: YYYY-MM-DD).');
   }
 
   // Validasi: tanggal harus valid secara kalender
   if (!isValidDate(date)) {
-    return res.status(400).json({
-      error: `"${date}" bukan tanggal yang valid. Gunakan format YYYY-MM-DD dengan nilai kalender yang benar.`,
-    });
+    return sendError(
+      res,
+      400,
+      `"${date}" bukan tanggal yang valid. Gunakan format YYYY-MM-DD dengan nilai kalender yang benar.`
+    );
   }
 
   try {
@@ -84,7 +59,7 @@ router.get("/", (req, res) => {
     });
   } catch (err) {
     console.error("GET /api/bookings error:", err.message);
-    return res.status(500).json({ error: "Gagal mengambil data booking." });
+    return sendError(res, 500, "Gagal mengambil data booking.");
   }
 });
 
@@ -123,26 +98,26 @@ router.post("/", (req, res) => {
 
   if (booking_time === undefined || booking_time === null || !Number.isInteger(booking_time)) {
     errors.push('"booking_time" wajib diisi sebagai integer (contoh: 10 untuk jam 10:00).');
-  } else if (booking_time < 8 || booking_time > 22) {
-    errors.push('"booking_time" harus berada dalam rentang 8–22 (jam operasional studio).');
+  } else if (booking_time < OPENING_HOUR || booking_time > CLOSING_HOUR) {
+    errors.push(`"booking_time" harus berada dalam rentang ${OPENING_HOUR}–${CLOSING_HOUR} (jam operasional studio).`);
   }
 
   if (!Number.isInteger(dur) || dur < 1) {
     errors.push('"duration" harus berupa integer ≥ 1.');
   }
 
-  // Validasi: durasi tidak boleh melebihi jam operasional (maks jam 22)
+  // Validasi: durasi tidak boleh melebihi jam operasional
   if (Number.isInteger(booking_time) && Number.isInteger(dur) && dur >= 1) {
     const endTime = booking_time + dur - 1;
-    if (endTime > 22) {
+    if (endTime > CLOSING_HOUR) {
       errors.push(
-        `Durasi ${dur} jam mulai pukul ${String(booking_time).padStart(2, "0")}:00 melebihi jam operasional (maks 22:00). Maksimal durasi: ${22 - booking_time + 1} jam.`
+        `Durasi ${dur} jam mulai pukul ${formatHourLabel(booking_time)} melebihi jam operasional (maks ${formatHourLabel(CLOSING_HOUR)}). Maksimal durasi: ${CLOSING_HOUR - booking_time + 1} jam.`
       );
     }
   }
 
   if (errors.length > 0) {
-    return res.status(400).json({ error: "Validasi gagal.", details: errors });
+    return sendError(res, 400, "Validasi gagal.", { details: errors });
   }
 
   // --- Validasi anti-bentrok dengan rentang ---
@@ -166,12 +141,11 @@ router.post("/", (req, res) => {
 
         // Rumus overlap: reqStart <= existEnd DAN reqEnd >= existStart
         if (reqStart <= existEnd && reqEnd >= existStart) {
-          return res.status(409).json({
-            error: "Jam sudah terisi.",
+          return sendError(res, 409, "Jam sudah terisi.", {
             message:
-              `Jam ${String(booking_time).padStart(2, "0")}:00 – ${String(reqEnd + 1).padStart(2, "0")}:00 ` +
+              `Jam ${formatHourLabel(booking_time)} – ${formatHourLabel(reqEnd + 1)} ` +
               `pada tanggal ${booking_date} bentrok dengan booking lain ` +
-              `(${row[1]}, ${String(existStart).padStart(2, "0")}:00–${String(existEnd + 1).padStart(2, "0")}:00). ` +
+              `(${row[1]}, ${formatHourLabel(existStart)}–${formatHourLabel(existEnd + 1)}). ` +
               `Silakan pilih jam lain.`,
           });
         }
@@ -209,14 +183,13 @@ router.post("/", (req, res) => {
   } catch (err) {
     // Tangani pelanggaran UNIQUE index (double-booking start time yang sama)
     if (err.message && err.message.includes("UNIQUE constraint failed")) {
-      return res.status(409).json({
-        error: "Jam sudah terisi.",
-        message: `Jam ${String(booking_time).padStart(2, "0")}:00 pada tanggal ${booking_date} sudah dibooking oleh pelanggan lain. Silakan pilih jam lain.`,
+      return sendError(res, 409, "Jam sudah terisi.", {
+        message: `Jam ${formatHourLabel(booking_time)} pada tanggal ${booking_date} sudah dibooking oleh pelanggan lain. Silakan pilih jam lain.`,
       });
     }
 
     console.error("POST /api/bookings error:", err.message);
-    return res.status(500).json({ error: "Gagal menyimpan booking." });
+    return sendError(res, 500, "Gagal menyimpan booking.");
   }
 });
 
